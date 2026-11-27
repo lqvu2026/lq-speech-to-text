@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LQ Speech to Text</title>
+<link rel="icon" href="lq-speech-to-text-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="lq-speech-to-text-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LQ Speech">
+<meta name="theme-color" content="#1f6feb">
+<style>
+:root{
+  --bg:#f4f6fb; --card:#ffffff; --text:#1b2330; --muted:#6b7686; --line:#dfe4ee;
+  --accent:#1f6feb; --accent-d:#1858bd; --danger:#d93a3a; --ok:#1a9a5a;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f141b; --card:#18202b; --text:#e8edf5; --muted:#92a0b3; --line:#2a3544; --accent:#4c8dff; --accent-d:#3a78e6; }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);padding:env(safe-area-inset-top) 14px calc(env(safe-area-inset-bottom) + 24px)}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-size:22px;margin:18px 0 2px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px}
+.tab{flex:1;border:0;background:transparent;color:var(--muted);font-size:15px;font-weight:600;padding:10px;border-radius:10px}
+.tab.active{background:var(--accent);color:#fff}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+select,input[type=text]{width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text);margin:10px 0 0}
+.check input{width:20px;height:20px}
+button.btn{font-size:16px;font-weight:600;border:0;border-radius:12px;padding:13px 16px;background:var(--accent);color:#fff}
+button.btn:active{background:var(--accent-d)}
+button.btn.sec{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+button.btn.rec{background:var(--danger)}
+button.btn:disabled{opacity:.5}
+.big{width:100%;margin-top:12px;font-size:18px;padding:16px}
+.status{font-size:14px;color:var(--muted);min-height:20px;margin-top:10px}
+.status.err{color:var(--danger)}
+.status.ok{color:var(--ok)}
+.live{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--danger);margin-right:6px;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.interim{color:var(--muted);font-style:italic;min-height:22px;font-size:15px;margin-top:8px}
+textarea{width:100%;min-height:240px;font-size:17px;line-height:1.5;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);resize:vertical;font-family:inherit}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:10px;display:none}
+.bar>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+.meta{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:6px 2px 10px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.actions .btn{flex:1 1 30%;padding:11px 8px;font-size:15px}
+.hint{font-size:13px;color:var(--muted);line-height:1.45;margin-top:10px}
+.hidden{display:none!important}
+input[type=file]{width:100%;font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>LQ Speech to Text</h1>
+  <p class="sub">Turn your voice or an audio file into text. Vietnamese first.</p>
+
+  <div class="tabs">
+    <button class="tab active" id="tabLive">🎤 Speak</button>
+    <button class="tab" id="tabFile">🎧 Audio file</button>
+  </div>
+
+  <!-- Language (shared) -->
+  <div class="card">
+    <label for="lang" style="margin-top:0">Language</label>
+    <select id="lang">
+      <option value="vi-VN" selected>Tiếng Việt (Vietnamese)</option>
+      <option value="en-US">English (US)</option>
+      <option value="en-GB">English (UK)</option>
+      <option value="es-ES">Español</option>
+      <option value="fr-FR">Français</option>
+      <option value="de-DE">Deutsch</option>
+      <option value="ja-JP">日本語</option>
+      <option value="ko-KR">한국어</option>
+      <option value="zh-CN">中文 (普通话)</option>
+    </select>
+
+    <!-- Live panel -->
+    <div id="panelLive">
+      <label class="check"><input type="checkbox" id="optPeriod"> Add a period after each phrase</label>
+      <label class="check"><input type="checkbox" id="optCap" checked> Capitalize the first letter of each phrase</label>
+      <button class="btn big" id="micBtn">🎤 Start speaking</button>
+      <div class="interim" id="interim"></div>
+      <div class="status" id="liveStatus"></div>
+      <div class="hint">Tip: speak in short phrases and pause between them. On iPhone, allow the microphone when Safari asks. Speech recognition uses your device or browser's speech service, so it needs an internet connection.</div>
+    </div>
+
+    <!-- File panel -->
+    <div id="panelFile" class="hidden">
+      <label for="fileIn">Audio or video file (MP3, M4A, WAV, MP4, MOV…)</label>
+      <input type="file" id="fileIn" accept="audio/*,video/*">
+      <label for="model">Accuracy</label>
+      <select id="model">
+        <option value="onnx-community/whisper-tiny">Tiny – fastest, ~75 MB (weak for Vietnamese)</option>
+        <option value="onnx-community/whisper-base" selected>Base – balanced, ~150 MB</option>
+        <option value="onnx-community/whisper-small">Small – best for Vietnamese, ~480 MB</option>
+      </select>
+      <button class="btn big" id="transBtn">📝 Transcribe file</button>
+      <div class="bar" id="bar"><div id="barIn"></div></div>
+      <div class="status" id="fileStatus"></div>
+      <div class="hint">The model downloads once and is then cached on your device. Your audio never leaves your device. Small gives the best Vietnamese, but it is large and can be slow or run out of memory on older iPhones; use Base if it fails. Long files take a while, so keep this page open.</div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="card">
+    <label for="out" style="margin-top:0">Text (you can edit it)</label>
+    <textarea id="out" placeholder="Your text will appear here…" spellcheck="false"></textarea>
+    <div class="meta"><span id="count">0 words · 0 characters</span><span></span></div>
+    <label for="fname">File name for download</label>
+    <input type="text" id="fname" value="transcript" autocapitalize="off" autocorrect="off">
+    <div class="actions" style="margin-top:12px">
+      <button class="btn" id="copyBtn">Copy</button>
+      <button class="btn sec" id="shareBtn">Share</button>
+      <button class="btn sec" id="dlBtn">Download .txt</button>
+      <button class="btn sec" id="clearBtn">Clear</button>
+    </div>
+    <div class="status" id="msg"></div>
+  </div>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const out = $('out');
+
+/* ---------- Tabs ---------- */
+function showTab(live){
+  $('tabLive').classList.toggle('active', live);
+  $('tabFile').classList.toggle('active', !live);
+  $('panelLive').classList.toggle('hidden', !live);
+  $('panelFile').classList.toggle('hidden', live);
+  if(!live && listening) stopLive();
+}
+$('tabLive').onclick = () => showTab(true);
+$('tabFile').onclick = () => showTab(false);
+
+/* ---------- Text helpers ---------- */
+function updateCount(){
+  const t = out.value.trim();
+  const words = t ? t.split(/\s+/).length : 0;
+  $('count').textContent = `${words} word${words===1?'':'s'} · ${out.value.length} characters`;
+}
+out.addEventListener('input', updateCount);
+
+function appendText(chunk){
+  chunk = (chunk||'').trim();
+  if(!chunk) return;
+  if($('optCap').checked && $('panelLive').classList.contains('hidden')===false){
+    chunk = chunk.charAt(0).toLocaleUpperCase($('lang').value) + chunk.slice(1);
+  }
+  if($('optPeriod').checked && $('panelLive').classList.contains('hidden')===false && !/[.!?…]$/.test(chunk)){
+    chunk += '.';
+  }
+  const cur = out.value;
+  out.value = cur && !/\s$/.test(cur) ? cur + ' ' + chunk : cur + chunk;
+  out.scrollTop = out.scrollHeight;
+  updateCount();
+}
+
+function flash(text, cls=''){
+  const m = $('msg'); m.textContent = text; m.className = 'status ' + cls;
+  clearTimeout(flash.t); flash.t = setTimeout(()=>{m.textContent='';}, 3500);
+}
+
+/* ---------- Live dictation (Web Speech API) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+
+function setLiveStatus(html, cls=''){ const s=$('liveStatus'); s.innerHTML = html; s.className = 'status ' + cls; }
+
+function startLive(){
+  if(!SR){
+    setLiveStatus('Live speech recognition is not supported in this browser. Try Safari (iPhone) or Chrome, or use the Audio file tab.', 'err');
+    return;
+  }
+  rec = new SR();
+  rec.lang = $('lang').value;
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+
+  rec.onresult = e => {
+    let interim = '';
+    for(let i = e.resultIndex; i < e.results.length; i++){
+      const r = e.results[i];
+      if(r.isFinal) appendText(r[0].transcript);
+      else interim += r[0].transcript;
+    }
+    $('interim').textContent = interim;
+  };
+  rec.onerror = e => {
+    if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){
+      listening = false;
+      setLiveStatus('Microphone access was blocked. Allow the microphone for this site in your browser settings, then try again.', 'err');
+    } else if(e.error === 'language-not-supported'){
+      listening = false;
+      setLiveStatus('This language is not supported for live speech here. Try the Audio file tab.', 'err');
+    } else if(e.error === 'network'){
+      setLiveStatus('Network problem. Speech recognition needs an internet connection.', 'err');
+    }
+    /* no-speech / aborted: ignore, onend restarts */
+  };
+  rec.onend = () => {
+    $('interim').textContent = '';
+    if(listening){
+      /* Safari/Chrome stop after silence; keep going */
+      setTimeout(()=>{ try{ rec.start(); }catch(_){ } }, 150);
+    } else {
+      $('micBtn').textContent = '🎤 Start speaking';
+      $('micBtn').classList.remove('rec');
+    }
+  };
+
+  try{
+    listening = true;
+    rec.start();
+    $('micBtn').textContent = '⏹ Stop';
+    $('micBtn').classList.add('rec');
+    setLiveStatus('<span class="live"></span>Listening… speak now');
+  }catch(err){
+    listening = false;
+    setLiveStatus('Could not start the microphone: ' + err.message, 'err');
+  }
+}
+function stopLive(){
+  listening = false;
+  try{ rec && rec.stop(); }catch(_){}
+  if($('liveStatus').classList.contains('err')===false) setLiveStatus('Stopped.');
+}
+$('micBtn').onclick = () => listening ? stopLive() : startLive();
+$('lang').addEventListener('change', () => { if(listening){ stopLive(); setTimeout(startLive, 400); } });
+
+/* ---------- Audio file transcription (Whisper in the browser) ---------- */
+let pipe = null, pipeKey = '';
+const fileStatus = (t, cls='') => { const s=$('fileStatus'); s.textContent=t; s.className='status '+cls; };
+const setBar = p => { $('bar').style.display = p==null ? 'none' : 'block'; if(p!=null) $('barIn').style.width = Math.max(0,Math.min(100,p)) + '%'; };
+
+async function decodeTo16k(file){
+  const buf = await file.arrayBuffer();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  let decoded;
+  try{
+    decoded = await new Promise((res, rej) => ctx.decodeAudioData(buf.slice(0), res, rej));
+  } finally { try{ ctx.close(); }catch(_){} }
+  const len = Math.ceil(decoded.duration * 16000);
+  const off = new OfflineAudioContext(1, len, 16000);
+  const src = off.createBufferSource();
+  src.buffer = decoded;
+  src.connect(off.destination);
+  src.start();
+  const rendered = await off.startRendering();
+  return rendered.getChannelData(0);
+}
+
+async function loadModel(modelId){
+  const useGpu = !!navigator.gpu;
+  const key = modelId + (useGpu ? ':gpu' : ':wasm');
+  if(pipe && pipeKey === key) return pipe;
+  fileStatus('Loading the speech engine…');
+  const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
+  env.allowLocalModels = false;
+  const files = {};
+  const opts = {
+    progress_callback: p => {
+      if(p.status === 'progress' && p.file){
+        files[p.file] = p.progress || 0;
+        const vals = Object.values(files);
+        const avg = vals.reduce((a,b)=>a+b,0) / vals.length;
+        setBar(avg);
+        fileStatus(`Downloading model… ${Math.round(avg)}% (first time only)`);
+      }
+    }
+  };
+  if(useGpu){
+    opts.device = 'webgpu';
+    opts.dtype = { encoder_model: 'fp32', decoder_model_merged: 'q4' };
+  } else {
+    opts.dtype = 'q8';
+  }
+  try{
+    pipe = await pipeline('automatic-speech-recognition', modelId, opts);
+  }catch(e){
+    if(useGpu){
+      /* fall back to CPU/WASM */
+      pipe = await pipeline('automatic-speech-recognition', modelId, { dtype:'q8', progress_callback: opts.progress_callback });
+    } else throw e;
+  }
+  pipeKey = key;
+  setBar(null);
+  return pipe;
+}
+
+let busy = false;
+$('transBtn').onclick = async () => {
+  if(busy) return;
+  const f = $('fileIn').files[0];
+  if(!f){ fileStatus('Choose an audio or video file first.', 'err'); return; }
+  busy = true; $('transBtn').disabled = true; setBar(null);
+  try{
+    fileStatus('Reading the audio…');
+    const audio = await decodeTo16k(f);
+    const asr = await loadModel($('model').value);
+    const lang = $('lang').value.split('-')[0]; // vi, en, ...
+    const names = {vi:'vietnamese',en:'english',es:'spanish',fr:'french',de:'german',ja:'japanese',ko:'korean',zh:'chinese'};
+    fileStatus('Transcribing… this can take a few minutes for long files.');
+    $('bar').style.display = 'block'; $('barIn').style.width = '100%';
+    $('barIn').style.opacity = '.45';
+    const result = await asr(audio, {
+      language: names[lang] || lang,
+      task: 'transcribe',
+      chunk_length_s: 30,
+      stride_length_s: 5,
+      return_timestamps: false
+    });
+    const text = (result.text || '').trim();
+    if(!text){ fileStatus('No speech was found in this file.', 'err'); }
+    else {
+      const cur = out.value;
+      out.value = cur ? cur.replace(/\s+$/,'') + '\n\n' + text : text;
+      updateCount();
+      const base = f.name.replace(/\.[^.]+$/, '');
+      if($('fname').value === 'transcript') $('fname').value = base;
+      fileStatus('Done. The text is below.', 'ok');
+      out.scrollIntoView({behavior:'smooth', block:'center'});
+    }
+  }catch(e){
+    console.error(e);
+    fileStatus('Could not transcribe this file: ' + (e && e.message ? e.message : e) + '. Try a smaller model or a shorter file.', 'err');
+  }finally{
+    busy = false; $('transBtn').disabled = false; $('barIn').style.opacity = '1'; setBar(null);
+  }
+};
+
+/* ---------- Copy / Share / Download / Clear ---------- */
+$('copyBtn').onclick = async () => {
+  if(!out.value){ flash('Nothing to copy yet.', 'err'); return; }
+  try{ await navigator.clipboard.writeText(out.value); flash('Copied ✓', 'ok'); }
+  catch(_){ out.select(); document.execCommand('copy'); flash('Copied ✓', 'ok'); }
+};
+$('shareBtn').onclick = async () => {
+  if(!out.value){ flash('Nothing to share yet.', 'err'); return; }
+  if(navigator.share){ try{ await navigator.share({ text: out.value }); }catch(_){ } }
+  else { flash('Sharing is not available here. Use Copy instead.', 'err'); }
+};
+function safeName(n){
+  n = (n||'').trim().replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').replace(/\.txt$/i,'');
+  return (n || 'transcript') + '.txt';
+}
+$('dlBtn').onclick = () => {
+  if(!out.value){ flash('Nothing to download yet.', 'err'); return; }
+  const blob = new Blob(['\uFEFF' + out.value], { type:'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = safeName($('fname').value);
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  flash('Downloaded ✓', 'ok');
+};
+$('clearBtn').onclick = () => {
+  if(out.value && !confirm('Clear all text?')) return;
+  out.value = ''; updateCount();
+};
+
+if(!SR) setLiveStatus('Live speech recognition is not available in this browser. You can still use the Audio file tab.', 'err');
+updateCount();
+</script>
+</body>
+</html>
